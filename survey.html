@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แบบสำรวจการระบาดของโรคอ้อย</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 700px;
+            background: #ffffff;
+            margin: 0 auto;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            font-size: 24px;
+            margin-bottom: 25px;
+            border-bottom: 3px solid #27ae60;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #27ae60;
+            font-size: 18px;
+            margin-top: 25px;
+            margin-bottom: 15px;
+            background-color: #e8f5e9;
+            padding: 8px 12px;
+            border-radius: 6px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        .form-control {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        .row {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .col {
+            flex: 1;
+            min-width: 200px;
+        }
+        .radio-group, .checkbox-group {
+            margin-bottom: 10px;
+        }
+        .radio-group label, .checkbox-group label {
+            display: inline-flex;
+            align-items: center;
+            font-weight: normal;
+            cursor: pointer;
+            width: 100%;
+            padding: 6px 0;
+        }
+        .radio-group input, .checkbox-group input {
+            margin-right: 10px;
+            transform: scale(1.2);
+        }
+        .gps-box {
+            background-color: #f0f4f8;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px dashed #4a90e2;
+            margin-bottom: 20px;
+        }
+        /* กำหนดขนาดและการแสดงผลของกรอบแผนที่ */
+        #map {
+            width: 100%;
+            height: 300px;
+            margin-top: 15px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            z-index: 1;
+        }
+        .map-instruction {
+            font-size: 13px;
+            color: #31708f;
+            background-color: #d9edf7;
+            padding: 5px 10px;
+            border-radius: 4px;
+            margin-top: 5px;
+            display: inline-block;
+        }
+        .btn {
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        .btn:hover {
+            background-color: #219653;
+        }
+        .btn-gps {
+            background-color: #4a90e2;
+            margin-bottom: 10px;
+        }
+        .btn-gps:hover {
+            background-color: #357abd;
+        }
+        .text-muted {
+            font-size: 14px;
+            color: #666;
+            font-style: italic;
+            margin-bottom: 10px;
+        }
+        .inline-input {
+            width: auto;
+            display: inline-block;
+            padding: 4px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            margin-left: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>แบบสำรวจการระบาดของโรคอ้อย</h1>
+
+    <form id="surveyForm">
+        
+        <h2>ส่วนที่ 1: ข้อมูลทั่วไปและขนาดพื้นที่ปลูก</h2>
+        
+        <div class="row">
+            <div class="col form-group">
+                <label>หมู่บ้าน</label>
+                <input type="text" class="form-control" name="village" placeholder="ระบุหมู่บ้าน">
+            </div>
+            <div class="col form-group">
+                <label>ตำบล</label>
+                <input type="text" class="form-control" name="subdistrict" placeholder="ระบุตำบล">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>อำเภอ</label>
+            <input type="text" class="form-control" name="district" placeholder="ระบุอำเภอ">
+        </div>
+
+        <div class="gps-box">
+            <label>พิกัด GPS แปลงอ้อย</label>
+            <button type="button" class="btn btn-gps" onclick="getLocation()">📍 กดเพื่อดึงพิกัด GPS ปัจจุบัน</button>
+            <input type="text" id="gps_coordinates" class="form-control" name="gps" placeholder="คลิกเลือกบนแผนที่ หรือกดปุ่มดึง GPS พิกัดจะปรากฏที่นี่..." readonly required>
+            <span class="map-instruction">💡 คุณสามารถใช้นิ้วจิ้มหรือคลิกบนแผนที่ด้านล่างนี้เพื่อเลือก/เปลี่ยนตำแหน่งพิกัดแปลงอ้อยได้โดยตรง</span>
+            
+            <div id="map"></div>
+        </div>
+
+        <div class="form-group">
+            <label>1.2 ท่านมีพื้นที่ปลูกอ้อยรวมทั้งหมดกี่ไร่?</label>
+            <div class="radio-group"><label><input type="radio" name="area_size" value="ต่ำกว่า 10 ไร่"> ต่ำกว่า 10 ไร่</label></div>
+            <div class="radio-group"><label><input type="radio" name="area_size" value="10 - 30 ไร่"> 10 - 30 ไร่</label></div>
+            <div class="radio-group"><label><input type="radio" name="area_size" value="31 - 50 ไร่"> 31 - 50 ไร่</label></div>
+            <div class="radio-group">
+                <label>
+                    <input type="radio" name="area_size" value="มากกว่า 50 ไร่"> มากกว่า 50 ไร่ 
+                    (โปรดระบุ: <input type="number" class="inline-input" name="area_size_more" style="width: 80px;"> ไร่)
+                </label>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>1.3 อ้อยที่ปลูกในฤดูกาลนี้เป็นอ้อยประเภทใด? (เลือกตอบได้มากกว่า 1 ข้อ)</label>
+            <div class="checkbox-group"><label><input type="checkbox" name="cane_type" value="อ้อยปลูกใหม่"> อ้อยปลูกใหม่</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="cane_type" value="อ้อยตอ 1"> อ้อยตอ 1</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="cane_type" value="อ้อยตอ 2 หรือมากกว่า"> อ้อยตอ 2 หรือมากกว่า</label></div>
+        </div>
+
+        <div class="form-group">
+            <label>1.4 พันธุ์อ้อยหลักที่ท่านใช้ปลูกคือพันธุ์ใด? (เช่น ขอนแก่น 3, LK92-11)</label>
+            <input type="text" class="form-control" name="cane_variety" placeholder="ระบุพันธุ์อ้อย">
+        </div>
+
+
+        <h2>ส่วนที่ 2: สถานการณ์การพบโรคในแปลงอ้อย</h2>
+        
+        <div class="form-group">
+            <label>2.1 ในฤดูกาลปัจจุบัน ท่านพบ "โรคใบขาว" (White Leaf Disease) ในแปลงปลูกหรือไม่?</label>
+            <div class="radio-group"><label><input type="radio" name="white_leaf_status" value="ไม่พบเลย"> ไม่พบเลย</label></div>
+            <div class="radio-group"><label><input type="radio" name="white_leaf_status" value="พบเล็กน้อย (น้อยกว่า 5% ของพื้นที่)"> พบเล็กน้อย (น้อยกว่า 5% ของพื้นที่)</label></div>
+            <div class="radio-group"><label><input type="radio" name="white_leaf_status" value="พบปานกลาง (5% - 20% ของพื้นที่)"> พบปานกลาง (5% - 20% ของพื้นที่)</label></div>
+            <div class="radio-group"><label><input type="radio" name="white_leaf_status" value="พบการระบาดรุนแรง (มากกว่า 20% ของพื้นที่)"> พบการระบาดรุนแรง (มากกว่า 20% ของพื้นที่)</label></div>
+        </div>
+
+        <div class="form-group">
+            <label>2.2 นอกจากโรคใบขาว ท่านพบโรคพืชอื่นๆ ในแปลงอ้อยหรือไม่? (เลือกตอบได้มากกว่า 1 ข้อ)</label>
+            <div class="checkbox-group"><label><input type="checkbox" name="other_diseases" value="ไม่พบโรคอื่น"> ไม่พบโรคอื่น</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="other_diseases" value="โรคแส้ดำ (Smut)"> โรคแส้ดำ (Smut)</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="other_diseases" value="โรคเหี่ยว (Wilt)"> โรคเหี่ยว (Wilt)</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="other_diseases" value="โรคกอตะไคร้ (Grassy Shoot)"> โรคกอตะไคร้ (Grassy Shoot)</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="other_diseases" value="โรคเน่าแดง (Red Rot)"> โรคเน่าแดง (Red Rot)</label></div>
+            <div class="checkbox-group">
+                <label>
+                    <input type="checkbox" name="other_diseases" value="อื่นๆ"> อื่นๆ 
+                    (โปรดระบุ: <input type="text" class="inline-input" name="other_disease_detail">)
+                </label>
+            </div>
+        </div>
+
+
+        <h2>ส่วนที่ 3: ระยะเวลาและการปรากฏของโรคใบขาว</h2>
+        
+        <div class="form-group">
+            <label>3.1 ท่านมักเริ่มสังเกตเห็นอาการโรคใบขาวชัดเจนที่สุดในช่วงใดของการเจริญเติบโต?</label>
+            <div class="radio-group"><label><input type="radio" name="symptom_period" value="ระยะงอก (0 - 1 เดือนหลังปลูก/ตัด)"> ระยะงอก (0 - 1 เดือนหลังปลูก/ตัด)</label></div>
+            <div class="radio-group"><label><input type="radio" name="symptom_period" value="ระยะแตกกอ (1 - 4 เดือน)"> ระยะแตกกอ (1 - 4 เดือน)</label></div>
+            <div class="radio-group"><label><input type="radio" name="symptom_period" value="ระยะย่างปล้อง (4 - 8 เดือน)"> ระยะย่างปล้อง (4 - 8 เดือน)</label></div>
+            <div class="radio-group"><label><input type="radio" name="symptom_period" value="ระยะใกล้เก็บเกี่ยว"> ระยะใกล้เก็บเกี่ยว</label></div>
+        </div>
+
+        <div class="form-group">
+            <label>3.2 หากพบในอ้อยตอ อาการรุนแรงกว่าอ้อยปลูกใหม่หรือไม่?</label>
+            <div class="radio-group"><label><input type="radio" name="severity_vs_new" value="รุนแรงกว่ามาก"> รุนแรงกว่ามาก</label></div>
+            <div class="radio-group"><label><input type="radio" name="severity_vs_new" value="รุนแรงพอๆ กัน"> รุนแรงพอๆ กัน</label></div>
+            <div class="radio-group"><label><input type="radio" name="severity_vs_new" value="น้อยกว่าอ้อยปลูกใหม่"> น้อยกว่าอ้อยปลูกใหม่</label></div>
+            <div class="radio-group"><label><input type="radio" name="severity_vs_new" value="ไม่แน่ใจ/ไม่ได้สังเกต"> ไม่แน่ใจ/ไม่ได้สังเกต</label></div>
+        </div>
+
+
+        <h2>ส่วนที่ 4: แนวทางการปฏิบัติและการจัดการโรคใบขาว</h2>
+        <p class="text-muted">โรคใบขาวเกิดจากเชื้อไฟโตพลาสมา (Phytoplasma) ซึ่งยังไม่มีสารเคมีกำจัดเชื้อได้โดยตรง การจัดการจึงเน้นที่การตัดวงจร</p>
+
+        <div class="form-group">
+            <label>4.1 เมื่อพบกออ้อยที่แสดงอาการโรคใบขาว ท่านมีวิธีจัดการอย่างไร? (เลือกตอบได้มากกว่า 1 ข้อ)</label>
+            <div class="checkbox-group"><label><input type="checkbox" name="management_method" value="ขุดกอที่เป็นโรคทิ้งและนำไปทำลายนอกแปลง"> ขุดกอที่เป็นโรคทิ้งและนำไปทำลายนอกแปลง</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="management_method" value="พ่นสารเคมีกำจัดแมลงพาหะ (เช่น แมลงจักจั่นสีน้ำตาล)"> พ่นสารเคมีกำจัดแมลงพาหะ (เช่น แมลงจักจั่นสีน้ำตาล)</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="management_method" value="ไถกลบทิ้งทั้งแปลงเมื่อมีการระบาดหนัก"> ไถกลบทิ้งทั้งแปลงเมื่อมีการระบาดหนัก</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="management_method" value="ปล่อยทิ้งไว้และเก็บเกี่ยวตามปกติ"> ปล่อยทิ้งไว้และเก็บเกี่ยวตามปกติ</label></div>
+            <div class="checkbox-group">
+                <label>
+                    <input type="checkbox" name="management_method" value="อื่นๆ"> อื่นๆ 
+                    (โปรดระบุ: <input type="text" class="inline-input" name="management_other">)
+                </label>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>4.2 ก่อนการปลูกรอบใหม่ ท่านมีวิธีการป้องกันอย่างไร?</label>
+            <div class="checkbox-group"><label><input type="checkbox" name="prevention_method" value="แช่ท่อนพันธุ์ในน้ำร้อนก่อนปลูก"> แช่ท่อนพันธุ์ในน้ำร้อนก่อนปลูก</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="prevention_method" value="ซื้อท่อนพันธุ์ใหม่จากแหล่งที่ปลอดโรค"> ซื้อท่อนพันธุ์ใหม่จากแหล่งที่ปลอดโรค</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="prevention_method" value="พักแปลงโดยปลูกพืชหมุนเวียน (เช่น พืชตระกูลถั่ว)"> พักแปลงโดยปลูกพืชหมุนเวียน (เช่น พืชตระกูลถั่ว)</label></div>
+            <div class="checkbox-group"><label><input type="checkbox" name="prevention_method" value="ใช้ท่อนพันธุ์เดิมจากแปลงของตนเอง"> ใช้ท่อนพันธุ์เดิมจากแปลงของตนเอง</label></div>
+        </div>
+
+        <div class="form-group">
+            <label>4.3 ข้อเสนอแนะอื่นๆ</label>
+            <textarea class="form-control" name="suggestions" rows="4" placeholder="ระบุข้อเสนอแนะเพิ่มเติม..."></textarea>
+        </div>
+
+        <button type="submit" class="btn">ส่งข้อมูลแบบสำรวจ</button>
+    </form>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // --- ตั้งค่าเริ่มต้นระบบแผนที่ ---
+    // กำหนดให้ศูนย์กลางเริ่มต้นอยู่ที่ประเทศไทย (พิกัด 13.736, 100.523)
+    const defaultLat = 13.736;
+    const defaultLon = 100.523;
+    
+    // สร้างแผนที่และดึงข้อมูลภาพจาก OpenStreetMap
+    const map = L.map('map').setView([defaultLat, defaultLon], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // สร้างตัวปักหมุด (Marker) เปล่าเตรียมไว้
+    let marker = L.marker([defaultLat, defaultLon], {draggable: true}).addTo(map);
+    
+    // ฟังก์ชันอัปเดตค่าพิกัดในช่องข้อความเมื่อมีการจิ้มแผนที่
+    function updateCoordinatesInput(lat, lon) {
+        document.getElementById('gps_coordinates').value = lat.toFixed(6) + ", " + lon.toFixed(6);
+    }
+
+    // เหตุการณ์: เมื่อคนใช้งาน "คลิกหรือจิ้ม" บนแผนที่ ให้ย้ายหมุดและอัปเดตค่าพิกัด
+    map.on('click', function(e) {
+        const lat = e.latlng.lat;
+        const lon = e.latlng.lng;
+        marker.setLatLng([lat, lon]);
+        updateCoordinatesInput(lat, lon);
+    });
+
+    // เหตุการณ์: เมื่อผู้ใช้งาน "ลากหมุด" ไปวางจุดอื่น ให้ทำการอัปเดตพิกัดตาม
+    marker.on('dragend', function(e) {
+        const lat = marker.getLatLng().lat;
+        const lon = marker.getLatLng().lng;
+        updateCoordinatesInput(lat, lon);
+    });
+
+    // --- ฟังก์ชันดึงค่าจากระบบ GPS อัตโนมัติ (ปุ่มเดิม) ---
+    function getLocation() {
+        const gpsInput = document.getElementById('gps_coordinates');
+        
+        if (navigator.geolocation) {
+            gpsInput.value = "กำลังดึงพิกัดจากดาวเทียม... โปรดรอสักครู่";
+            
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    
+                    // ใส่ค่าลงช่องกรอกข้อมูล
+                    updateCoordinatesInput(lat, lon);
+                    
+                    // ปรับแผนที่ให้เด้งและซูมไปที่พิกัด GPS ปัจจุบันของคนกดทันที
+                    map.setView([lat, lon], 16);
+                    marker.setLatLng([lat, lon]);
+                }, 
+                function(error) {
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            gpsInput.value = "ข้อผิดพลาด: โปรดเปิดอนุญาตสิทธิ์เข้าถึง GPS บนเบราว์เซอร์";
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            gpsInput.value = "ข้อผิดพลาด: ไม่สามารถระบุตำแหน่งพิกัดได้";
+                            break;
+                        case error.TIMEOUT:
+                            gpsInput.value = "ข้อผิดพลาด: หมดเวลาดึงข้อมูลพิกัด";
+                            break;
+                        case error.UNKNOWN_ERROR:
+                            gpsInput.value = "ข้อผิดพลาด: เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ";
+                            break;
+                    }
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        } else {
+            gpsInput.value = "เบราว์เซอร์นี้ไม่รองรับการดึงพิกัด GPS";
+        }
+    }
+
+    // --- ฟังก์ชันส่งข้อมูลไปยัง Google Sheets + LINE ---
+    document.getElementById('surveyForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        submitButton.innerText = "กำลังส่งข้อมูล...";
+        submitButton.disabled = true;
+
+        // ลิงก์ระบบหลังบ้าน Google App Script ของคุณ
+        const webAppUrl = "https://script.google.com/macros/s/AKfycby81CH_ZEKIU21-fuaTLkDbNeS6JCeAdUhQhThprJdEezB196pS_xjKhxr-739VYTqV/exec"; 
+
+        const formData = new FormData(this);
+        const searchParams = new URLSearchParams();
+        
+        for (const pair of formData.entries()) {
+            if (searchParams.has(pair[0])) {
+                searchParams.set(pair[0], searchParams.get(pair[0]) + ", " + pair[1]);
+            } else {
+                searchParams.append(pair[0], pair[1]);
+            }
+        }
+
+        fetch(webAppUrl, {
+            method: 'POST',
+            body: searchParams,
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if(data.status === 'success') {
+                alert('🎉 บันทึกข้อมูลและแจ้งเตือนเข้า LINE เรียบร้อยแล้ว!');
+                document.getElementById('surveyForm').reset();
+                document.getElementById('gps_coordinates').value = '';
+                // รีเซ็ตตำแหน่งแผนที่กลับไปค่าเริ่มต้น
+                map.setView([defaultLat, defaultLon], 5);
+                marker.setLatLng([defaultLat, defaultLon]);
+            } else {
+                alert('เกิดข้อผิดพลาดจากระบบเซิร์ฟเวอร์: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('ไม่สามารถส่งข้อมูลได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต');
+        })
+        .finally(() => {
+            submitButton.innerText = "ส่งข้อมูลแบบสำรวจ";
+            submitButton.disabled = false;
+        });
+    });
+</script>
+
+</body>
+</html>
