@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>แบบสำรวจการระบาดของโรคอ้อย</title>
+    <title>แบบสำรวจการระบาดของโรคอ้อย - Sugawhite</title>
+    <!-- โหลดสไตล์และสคริปต์ของระบบแผนที่ Leaflet -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif, "Helvetica Neue", Arial, sans-serif;
-            background-color: #f4f7f6;
-            color: #333;
+            background-color: #f7f5f0; /* สีพื้นหลังขาวครีมละมุนแบบตัวน้อง Sugawhite */
+            color: #4a4741; /* ปรับสีตัวอักษรเป็นน้ำตาลเข้ม เพื่อให้เข้ากับโทนอุ่น */
             line-height: 1.6;
             margin: 0;
             padding: 20px;
@@ -19,41 +20,52 @@
             background: #ffffff;
             margin: 0 auto;
             padding: 30px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            border-radius: 16px; /* ปรับให้โค้งมนดูเป็นมิตรเหมือนลายนเส้นของน้อง */
+            box-shadow: 0 8px 24px rgba(163, 184, 153, 0.15); /* เงาสีเขียวพาสเทลจางๆ */
+            border: 1px solid #eadecc;
         }
         h1 {
             text-align: center;
-            color: #2c3e50;
-            font-size: 24px;
+            color: #6b7a63; /* สีเขียวหม่นโทนลึก */
+            font-size: 26px;
             margin-bottom: 25px;
-            border-bottom: 3px solid #27ae60;
-            padding-bottom: 10px;
+            border-bottom: 3px solid #a3b899; /* เส้นใต้สีเขียวใบอ้อยของน้อง */
+            padding-bottom: 12px;
         }
         h2 {
-            color: #27ae60;
+            color: #5c4d3c; /* สีน้ำตาลเนื้ออ้อยเข้ม */
             font-size: 18px;
-            margin-top: 25px;
+            margin-top: 30px;
             margin-bottom: 15px;
-            background-color: #e8f5e9;
-            padding: 8px 12px;
-            border-radius: 6px;
+            background-color: #f0f4ee; /* พื้นหลังหัวข้อสีเขียวพาสเทลอ่อน */
+            padding: 10px 14px;
+            border-radius: 8px;
+            border-left: 5px solid #a3b899;
         }
         .form-group {
-            margin-bottom: 20px;
+            margin-bottom: 22px;
         }
         .form-group label {
             display: block;
             font-weight: bold;
             margin-bottom: 8px;
+            color: #5c4d3c;
         }
         .form-control {
             width: 100%;
-            padding: 10px;
-            border: 1px solid #ccc;
-            border-radius: 6px;
+            padding: 11px;
+            border: 1.5px solid #dcc9b6; /* ขอบกล่องสีน้ำตาลครีม */
+            border-radius: 8px;
             box-sizing: border-box;
             font-size: 16px;
+            background-color: #fffdfa;
+            color: #4a4741;
+            transition: all 0.2s;
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: #a3b899;
+            box-shadow: 0 0 0 3px rgba(163, 184, 153, 0.2);
         }
         .row {
             display: flex;
@@ -73,72 +85,85 @@
             font-weight: normal;
             cursor: pointer;
             width: 100%;
-            padding: 6px 0;
+            padding: 8px 12px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+        .radio-group label:hover, .checkbox-group label:hover {
+            background-color: #f7f5f0; /* ไฮไลท์เวลาเอาเมาส์ชี้ */
         }
         .radio-group input, .checkbox-group input {
-            margin-right: 10px;
+            margin-right: 12px;
             transform: scale(1.2);
+            accent-color: #a3b899; /* เปลี่ยนสีปุ่มติ๊กให้เป็นสีเขียวของน้อง */
         }
         .gps-box {
-            background-color: #f0f4f8;
-            padding: 15px;
-            border-radius: 8px;
-            border: 1px dashed #4a90e2;
-            margin-bottom: 20px;
+            background-color: #fbf9f5;
+            padding: 18px;
+            border-radius: 12px;
+            border: 1.5px dashed #dcc9b6;
+            margin-bottom: 25px;
         }
-        /* กำหนดขนาดและการแสดงผลของกรอบแผนที่ */
         #map {
             width: 100%;
             height: 300px;
             margin-top: 15px;
-            border-radius: 8px;
-            border: 1px solid #ddd;
+            border-radius: 10px;
+            border: 1px solid #dcc9b6;
             z-index: 1;
         }
         .map-instruction {
             font-size: 13px;
-            color: #31708f;
-            background-color: #d9edf7;
-            padding: 5px 10px;
-            border-radius: 4px;
-            margin-top: 5px;
+            color: #706251;
+            background-color: #f5ede1; /* สีส้มครีมพาสเทล */
+            padding: 6px 12px;
+            border-radius: 6px;
+            margin-top: 8px;
             display: inline-block;
         }
         .btn {
-            background-color: #27ae60;
+            background-color: #a3b899; /* ปุ่มส่งข้อมูลสีเขียวใบอ้อย */
             color: white;
             border: none;
-            padding: 12px 20px;
+            padding: 14px 20px;
             font-size: 16px;
-            border-radius: 6px;
+            border-radius: 8px;
             cursor: pointer;
             width: 100%;
             font-weight: bold;
-            transition: background 0.2s;
+            transition: background 0.2s, transform 0.1s;
+            box-shadow: 0 4px 12px rgba(163, 184, 153, 0.3);
         }
         .btn:hover {
-            background-color: #219653;
+            background-color: #8fa285;
+        }
+        .btn:active {
+            transform: scale(0.99);
         }
         .btn-gps {
-            background-color: #4a90e2;
-            margin-bottom: 10px;
+            background-color: #dfb49f; /* ปุ่ม GPS ใช้สีชมพูแก้ม Sugawhite */
+            color: #5c4d3c;
+            margin-bottom: 12px;
+            box-shadow: 0 4px 12px rgba(223, 180, 159, 0.3);
         }
         .btn-gps:hover {
-            background-color: #357abd;
+            background-color: #cc9f8a;
+            color: white;
         }
         .text-muted {
             font-size: 14px;
-            color: #666;
+            color: #8c857b;
             font-style: italic;
-            margin-bottom: 10px;
+            margin-bottom: 12px;
         }
         .inline-input {
             width: auto;
             display: inline-block;
-            padding: 4px;
-            border: 1px solid #ccc;
+            padding: 4px 8px;
+            border: 1px solid #dcc9b6;
             border-radius: 4px;
             margin-left: 5px;
+            background-color: #fffdfa;
         }
     </style>
 </head>
@@ -149,6 +174,7 @@
 
     <form id="surveyForm">
         
+        <!-- ส่วนที่ 1 -->
         <h2>ส่วนที่ 1: ข้อมูลทั่วไปและขนาดพื้นที่ปลูก</h2>
         
         <div class="row">
@@ -173,6 +199,7 @@
             <input type="text" id="gps_coordinates" class="form-control" name="gps" placeholder="คลิกเลือกบนแผนที่ หรือกดปุ่มดึง GPS พิกัดจะปรากฏที่นี่..." readonly required>
             <span class="map-instruction">💡 คุณสามารถใช้นิ้วจิ้มหรือคลิกบนแผนที่ด้านล่างนี้เพื่อเลือก/เปลี่ยนตำแหน่งพิกัดแปลงอ้อยได้โดยตรง</span>
             
+            <!-- ส่วนแสดงหน้าจอแผนที่ -->
             <div id="map"></div>
         </div>
 
@@ -202,6 +229,7 @@
         </div>
 
 
+        <!-- ส่วนที่ 2 -->
         <h2>ส่วนที่ 2: สถานการณ์การพบโรคในแปลงอ้อย</h2>
         
         <div class="form-group">
@@ -228,6 +256,7 @@
         </div>
 
 
+        <!-- ส่วนที่ 3 -->
         <h2>ส่วนที่ 3: ระยะเวลาและการปรากฏของโรคใบขาว</h2>
         
         <div class="form-group">
@@ -247,6 +276,7 @@
         </div>
 
 
+        <!-- ส่วนที่ 4 -->
         <h2>ส่วนที่ 4: แนวทางการปฏิบัติและการจัดการโรคใบขาว</h2>
         <p class="text-muted">โรคใบขาวเกิดจากเชื้อไฟโตพลาสมา (Phytoplasma) ซึ่งยังไม่มีสารเคมีกำจัดเชื้อได้โดยตรง การจัดการจึงเน้นที่การตัดวงจร</p>
 
@@ -281,28 +311,23 @@
     </form>
 </div>
 
+<!-- โหลดไลบรารีแผนที่ Leaflet.js -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-    // --- ตั้งค่าเริ่มต้นระบบแผนที่ ---
-    // กำหนดให้ศูนย์กลางเริ่มต้นอยู่ที่ประเทศไทย (พิกัด 13.736, 100.523)
     const defaultLat = 13.736;
     const defaultLon = 100.523;
     
-    // สร้างแผนที่และดึงข้อมูลภาพจาก OpenStreetMap
     const map = L.map('map').setView([defaultLat, defaultLon], 5);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
-    // สร้างตัวปักหมุด (Marker) เปล่าเตรียมไว้
     let marker = L.marker([defaultLat, defaultLon], {draggable: true}).addTo(map);
     
-    // ฟังก์ชันอัปเดตค่าพิกัดในช่องข้อความเมื่อมีการจิ้มแผนที่
     function updateCoordinatesInput(lat, lon) {
         document.getElementById('gps_coordinates').value = lat.toFixed(6) + ", " + lon.toFixed(6);
     }
 
-    // เหตุการณ์: เมื่อคนใช้งาน "คลิกหรือจิ้ม" บนแผนที่ ให้ย้ายหมุดและอัปเดตค่าพิกัด
     map.on('click', function(e) {
         const lat = e.latlng.lat;
         const lon = e.latlng.lng;
@@ -310,14 +335,12 @@
         updateCoordinatesInput(lat, lon);
     });
 
-    // เหตุการณ์: เมื่อผู้ใช้งาน "ลากหมุด" ไปวางจุดอื่น ให้ทำการอัปเดตพิกัดตาม
     marker.on('dragend', function(e) {
         const lat = marker.getLatLng().lat;
         const lon = marker.getLatLng().lng;
         updateCoordinatesInput(lat, lon);
     });
 
-    // --- ฟังก์ชันดึงค่าจากระบบ GPS อัตโนมัติ (ปุ่มเดิม) ---
     function getLocation() {
         const gpsInput = document.getElementById('gps_coordinates');
         
@@ -329,10 +352,7 @@
                     const lat = position.coords.latitude;
                     const lon = position.coords.longitude;
                     
-                    // ใส่ค่าลงช่องกรอกข้อมูล
                     updateCoordinatesInput(lat, lon);
-                    
-                    // ปรับแผนที่ให้เด้งและซูมไปที่พิกัด GPS ปัจจุบันของคนกดทันที
                     map.setView([lat, lon], 16);
                     marker.setLatLng([lat, lon]);
                 }, 
@@ -363,7 +383,6 @@
         }
     }
 
-    // --- ฟังก์ชันส่งข้อมูลไปยัง Google Sheets + LINE ---
     document.getElementById('surveyForm').addEventListener('submit', function(e) {
         e.preventDefault();
         
@@ -371,7 +390,6 @@
         submitButton.innerText = "กำลังส่งข้อมูล...";
         submitButton.disabled = true;
 
-        // ลิงก์ระบบหลังบ้าน Google App Script ของคุณ
         const webAppUrl = "https://script.google.com/macros/s/AKfycby81CH_ZEKIU21-fuaTLkDbNeS6JCeAdUhQhThprJdEezB196pS_xjKhxr-739VYTqV/exec"; 
 
         const formData = new FormData(this);
@@ -398,7 +416,6 @@
                 alert('🎉 บันทึกข้อมูลและแจ้งเตือนเข้า LINE เรียบร้อยแล้ว!');
                 document.getElementById('surveyForm').reset();
                 document.getElementById('gps_coordinates').value = '';
-                // รีเซ็ตตำแหน่งแผนที่กลับไปค่าเริ่มต้น
                 map.setView([defaultLat, defaultLon], 5);
                 marker.setLatLng([defaultLat, defaultLon]);
             } else {
